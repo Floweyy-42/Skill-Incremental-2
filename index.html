@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill Incremental</title>
+
+<style>
+body{
+    font-family: Arial;
+    background:white;
+    margin:0;
+    display:flex;
+    justify-content:center;
+    padding-top:40px;
+}
+
+.game{
+    text-align:center;
+    width:360px;
+}
+
+#currentRank{
+    font-size:26px;
+    font-weight:700;
+    margin-bottom:10px;
+}
+
+.stats{
+    font-size:20px;
+    margin-bottom:10px;
+}
+
+button{
+    padding:14px 25px;
+    font-size:16px;
+    border:none;
+    border-radius:12px;
+    cursor:pointer;
+    color:white;
+    background:black;
+}
+
+.info{
+    margin-top:15px;
+    font-size:13px;
+    color:#555;
+}
+
+/* TABLA */
+#rankTableContainer{
+    position:absolute;
+    left:20px;
+    bottom:20px;
+    width:150px;
+    max-height:40vh;
+    overflow-y:auto;
+    border-radius:10px;
+    box-shadow:0 3px 8px rgba(0,0,0,0.2);
+    font-size:12px;
+}
+
+#rankTable{
+    width: 100%;
+    border-collapse: collapse;
+}
+
+#rankTable td{
+    padding:2px 4px;
+}
+
+/* UPGRADES */
+.upgrade{
+    position:absolute;
+    width:180px;
+    padding:12px;
+    border-radius:12px;
+    background:white;
+    text-align:center;
+    border:3px solid black;
+    box-shadow:0 4px 10px rgba(0,0,0,0.2);
+}
+
+.upgradeTitle{
+    font-weight:700;
+    font-size:14px;
+}
+
+.upgradeDesc{
+    font-size:13px;
+    margin:6px 0;
+}
+
+.upgradeCost{
+    position:absolute;
+    bottom:5px;
+    right:8px;
+    font-size:10px;
+    color:#555;
+}
+
+.smallBtn{
+    padding:5px 12px;
+    font-size:12px;
+    border-radius:7px;
+}
+
+/* POSICIONES EXACTAS */
+#up1{ left:58%; transform:translateX(-50%); top:420px; }
+#up2{ left:42%; transform:translateX(-50%); top:540px; }
+#up3{ left:70%; transform:translateX(-50%); top:540px; }
+
+</style>
+</head>
+<body>
+
+<div class="game">
+
+<h1>Skill Incremental</h1>
+
+<div id="currentRank">No-Rank</div>
+
+<div class="stats">
+<div>Points: <span id="points">0</span></div>
+<div>Skill: <span id="skill">0</span></div>
+</div>
+
+<button id="buyBtn">+ (0) Skill</button>
+
+<div class="info">
+<div>Cost = 25 × (1.05 ^ amountBoughtThisHover)</div>
+</div>
+
+</div>
+
+<!-- TABLA -->
+<div id="rankTableContainer">
+<table id="rankTable">
+<tbody id="rankBody"></tbody>
+</table>
+</div>
+
+<!-- MEJORAS -->
+<div id="up1" class="upgrade">
+<div class="upgradeTitle">🚀 1. Mega Boost</div>
+<div class="upgradeDesc">Grants x10 points</div>
+<button id="upBtn1" class="smallBtn">Buy</button>
+<div class="upgradeCost">50M</div>
+</div>
+
+<div id="up2" class="upgrade">
+<div class="upgradeTitle">⚡ 2. Overclock</div>
+<div class="upgradeDesc">Points generate 2x faster</div>
+<button id="upBtn2" class="smallBtn">Buy</button>
+<div class="upgradeCost">1B</div>
+</div>
+
+<div id="up3" class="upgrade">
+<div class="upgradeTitle">💎 3. Skill Core</div>
+<div class="upgradeDesc">Grants x3 skill gain</div>
+<button id="upBtn3" class="smallBtn">Buy</button>
+<div class="upgradeCost">50B</div>
+</div>
+
+<script>
+
+/* ===== VARIABLES ===== */
+let points=0;
+let skill=0;
+
+let pointsMult=1;
+let speedMult=1;
+let skillMult=1;
+
+const baseCost=25;
+const growthRate=1.05; // exponencial suave
+
+let up1=false, up2=false, up3=false;
+
+const cost1=5e7;
+const cost2=1e9;
+const cost3=5e10;
+
+/* ===== RANGOS ===== */
+const ranks=[
+{name:"No-Rank",cost:0,color:"#000",multiplier:1},
+{name:"Misery",cost:50,color:"#00ff00",multiplier:3},
+{name:"Poverty",cost:1000,color:"#7fff00",multiplier:7},
+{name:"Beginner",cost:15000,color:"#ffff00",multiplier:15},
+{name:"Apprentice",cost:250000,color:"#ffbf00",multiplier:50},
+{name:"Good",cost:5000000,color:"#ff8000",multiplier:150},
+{name:"Great",cost:100000000,color:"#ff4000",multiplier:400},
+{name:"Master",cost:2500000000,color:"#ff0000",multiplier:1000},
+{name:"Sensei",cost:75000000000,color:"#bf0000",multiplier:2500},
+{name:"God",cost:1500000000000,color:"#800000",multiplier:5000},
+{name:"Reborn",cost:25000000000000,color:"#400000",multiplier:10000},
+{name:"Prestigious",cost:500000000000000,color:"#330000",multiplier:20000},
+{name:"Astral",cost:15000000000000000,color:"#220000",multiplier:50000},
+{name:"Immortal",cost:500000000000000000,color:"#110000",multiplier:100000},
+{name:"Impeccable",cost:10000000000000000000,color:"#080000",multiplier:250000}
+];
+
+/* ===== FORMATO ===== */
+function formatNumber(n){
+    if(n>=1e21) return (n/1e21).toPrecision(3)+" Sx";
+    if(n>=1e18) return (n/1e18).toPrecision(3)+" Qn";
+    if(n>=1e15) return (n/1e15).toPrecision(3)+" Qd";
+    const s=["","k","M","B","T"];
+    if(n<1000) return Math.floor(n);
+    let t=Math.floor(Math.log10(n)/3);
+    let sc=Math.pow(10,t*3);
+    return (n/sc).toFixed(2)+s[t];
+}
+
+/* ===== SKILL HOVER COMPRA EXPONENCIAL SUAVE ===== */
+function maxBuy(){
+    if(points < baseCost) return 0;
+
+    let bought=0;
+
+    while(true){
+        let cost = baseCost * Math.pow(growthRate, bought); // exponencial suave
+        if(points >= cost){
+            points -= cost;
+            bought++;
+        } else break;
+    }
+
+    skill += bought * skillMult;
+    return bought;
+}
+
+/* ===== HOVER ===== */
+const buyBtn=document.getElementById("buyBtn");
+let hovering=false;
+
+buyBtn.addEventListener("mouseenter",()=> hovering=true);
+buyBtn.addEventListener("mouseleave",()=> hovering=false);
+
+setInterval(()=>{
+    if(hovering){
+        maxBuy();
+    }
+},100);
+
+/* ===== AUTO POINTS ===== */
+setInterval(()=>{
+    let r = ranks[0];
+    for(let rank of ranks){
+        if(points >= rank.cost) r = rank;
+    }
+
+    points += (1 + skill) * r.multiplier * pointsMult / speedMult;
+
+},1000);
+
+/* ===== MEJORAS ===== */
+upBtn1.onclick=()=>{
+    if(points>=cost1 && !up1){
+        points-=cost1;
+        pointsMult=10;
+        up1=true;
+    }
+};
+upBtn2.onclick=()=>{
+    if(points>=cost2 && !up2){
+        points-=cost2;
+        speedMult=2;
+        up2=true;
+    }
+};
+upBtn3.onclick=()=>{
+    if(points>=cost3 && !up3){
+        points-=cost3;
+        skillMult=3;
+        up3=true;
+    }
+};
+
+/* ===== UI ===== */
+function updateUI(){
+    document.getElementById("points").textContent=formatNumber(points);
+    document.getElementById("skill").textContent=formatNumber(skill);
+
+    // Cuántas skills puedes comprar
+    let preview=0;
+    let temp=points;
+    while(true){
+        let cost = baseCost * Math.pow(growthRate, preview);
+        if(temp>=cost){
+            temp -= cost;
+            preview++;
+        } else break;
+    }
+
+    buyBtn.textContent=`+ (${preview}) Skill`;
+
+    let current=ranks[0];
+    for(let r of ranks){
+        if(points>=r.cost) current=r;
+    }
+
+    document.getElementById("currentRank").textContent=current.name;
+    document.getElementById("currentRank").style.color=current.color;
+
+    // TABLA
+    rankBody.innerHTML="";
+    ranks.forEach((r,i)=>{
+        let tr=document.createElement("tr");
+        tr.style.background=r.color;
+        let td1=document.createElement("td");
+        td1.textContent=r.name;
+        let td2=document.createElement("td");
+        td2.textContent=formatNumber(r.cost);
+
+        if(i>=9){ td1.style.color="white"; td2.style.color="white"; }
+
+        tr.append(td1,td2);
+        rankBody.appendChild(tr);
+    });
+
+    requestAnimationFrame(updateUI);
+}
+
+updateUI();
+
+</script>
+</body>
+</html>
